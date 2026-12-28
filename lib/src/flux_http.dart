@@ -5,6 +5,7 @@ import 'flux_adapter.dart';
 import 'flux_error_messages.dart';
 import 'flux_failure.dart';
 import 'flux_interceptor.dart';
+import 'flux_json.dart';
 import 'flux_message.dart';
 import 'flux_method.dart';
 
@@ -44,7 +45,7 @@ import 'flux_method.dart';
 ///
 /// final result = await client.request<UserModel>(
 ///   '/users/me',
-///   onSuccess: UserModel.fromJson,
+///   onSuccess: FluxJson.object(UserModel.fromJson),
 /// );
 ///
 /// result.fold(
@@ -60,7 +61,11 @@ class FluxHttp {
     this.errorMessages = const FluxErrorMessages(),
     this.interceptors = const [],
     FluxAdapter? adapter,
-  }) : _adapter = adapter ?? FluxDioAdapter();
+  })  : assert(
+          baseUrls.containsKey(environment),
+          'No URLs configured for environment "$environment".',
+        ),
+        _adapter = adapter ?? FluxDioAdapter();
 
   /// Active environment key — must match a top-level key in [baseUrls].
   final String environment;
@@ -109,6 +114,137 @@ class FluxHttp {
   FluxAdapter get adapter => _adapter;
 
   // ---------------------------------------------------------------------------
+  // Shortcuts
+  // ---------------------------------------------------------------------------
+
+  /// GET that returns a JSON object.
+  ///
+  /// ```dart
+  /// final user = await client.get('users/1', fromJson: User.fromJson);
+  /// ```
+  Future<FluxResult<T>> get<T>(
+    String path, {
+    required T Function(Map<String, dynamic> json) fromJson,
+    String backend = 'main',
+    Map<String, String> headers = const {},
+    Map<String, dynamic> queryParameters = const {},
+    Object? cancelToken,
+  }) =>
+      request<T>(
+        path,
+        backend: backend,
+        headers: headers,
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
+        onSuccess: FluxJson.object(fromJson),
+      );
+
+  /// GET that returns a JSON array of objects.
+  ///
+  /// ```dart
+  /// final users = await client.getList('users', fromJson: User.fromJson);
+  /// ```
+  Future<FluxResult<List<T>>> getList<T>(
+    String path, {
+    required T Function(Map<String, dynamic> json) fromJson,
+    String backend = 'main',
+    Map<String, String> headers = const {},
+    Map<String, dynamic> queryParameters = const {},
+    Object? cancelToken,
+  }) =>
+      request<List<T>>(
+        path,
+        backend: backend,
+        headers: headers,
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
+        onSuccess: FluxJson.list(fromJson),
+      );
+
+  /// POST that returns a JSON object.
+  Future<FluxResult<T>> post<T>(
+    String path, {
+    required T Function(Map<String, dynamic> json) fromJson,
+    Object? body,
+    String backend = 'main',
+    Map<String, String> headers = const {},
+    Map<String, dynamic> queryParameters = const {},
+    Object? cancelToken,
+  }) =>
+      request<T>(
+        path,
+        method: FluxMethod.post,
+        backend: backend,
+        headers: headers,
+        queryParameters: queryParameters,
+        body: body,
+        cancelToken: cancelToken,
+        onSuccess: FluxJson.object(fromJson),
+      );
+
+  /// PUT that returns a JSON object.
+  Future<FluxResult<T>> put<T>(
+    String path, {
+    required T Function(Map<String, dynamic> json) fromJson,
+    Object? body,
+    String backend = 'main',
+    Map<String, String> headers = const {},
+    Map<String, dynamic> queryParameters = const {},
+    Object? cancelToken,
+  }) =>
+      request<T>(
+        path,
+        method: FluxMethod.put,
+        backend: backend,
+        headers: headers,
+        queryParameters: queryParameters,
+        body: body,
+        cancelToken: cancelToken,
+        onSuccess: FluxJson.object(fromJson),
+      );
+
+  /// PATCH that returns a JSON object.
+  Future<FluxResult<T>> patch<T>(
+    String path, {
+    required T Function(Map<String, dynamic> json) fromJson,
+    Object? body,
+    String backend = 'main',
+    Map<String, String> headers = const {},
+    Map<String, dynamic> queryParameters = const {},
+    Object? cancelToken,
+  }) =>
+      request<T>(
+        path,
+        method: FluxMethod.patch,
+        backend: backend,
+        headers: headers,
+        queryParameters: queryParameters,
+        body: body,
+        cancelToken: cancelToken,
+        onSuccess: FluxJson.object(fromJson),
+      );
+
+  /// DELETE that ignores the response body.
+  Future<FluxResult<void>> delete(
+    String path, {
+    Object? body,
+    String backend = 'main',
+    Map<String, String> headers = const {},
+    Map<String, dynamic> queryParameters = const {},
+    Object? cancelToken,
+  }) =>
+      request<void>(
+        path,
+        method: FluxMethod.delete,
+        backend: backend,
+        headers: headers,
+        queryParameters: queryParameters,
+        body: body,
+        cancelToken: cancelToken,
+        onSuccess: (_) {},
+      );
+
+  // ---------------------------------------------------------------------------
   // request<R>
   // ---------------------------------------------------------------------------
 
@@ -119,7 +255,7 @@ class FluxHttp {
   /// - [backend]: key in `baseUrls[environment]` to select the base URL.
   /// - [headers]: merged on top of [defaultHeaders] for this request only.
   /// - [queryParameters]: appended as query string.
-  /// - [body]: request body serialized to JSON automatically.
+  /// - [body]: map, list or any other JSON value, serialized automatically.
   /// - [cancelToken]: Dio [CancelToken] when using [FluxDioAdapter]; ignored otherwise.
   /// - [onSuccess]: maps the decoded response body to [R].
   Future<FluxResult<R>> request<R>(
@@ -128,7 +264,7 @@ class FluxHttp {
     String backend = 'main',
     Map<String, String> headers = const {},
     Map<String, dynamic> queryParameters = const {},
-    Map<String, dynamic> body = const {},
+    Object? body,
     Object? cancelToken,
     required R Function(dynamic responseBody) onSuccess,
   }) async {
@@ -141,7 +277,7 @@ class FluxHttp {
         url: url,
         method: method.name.toUpperCase(),
         headers: mergedHeaders,
-        body: body.isEmpty ? null : jsonEncode(body),
+        body: _encodeBody(body),
         queryParameters: queryParameters,
         cancelToken: cancelToken,
       );
@@ -183,11 +319,7 @@ class FluxHttp {
       }
 
       // ── Result ────────────────────────────────────────────────────────────
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return FluxOk(onSuccess(response.data));
-      }
-      return FluxErr(
-          FluxFailure(statusCode: response.statusCode, data: response.data));
+      return _toResult(response, onSuccess);
     } on FluxAdapterException catch (e) {
       return FluxErr(
           FluxFailure(errorType: e.type, exception: e.originalException));
@@ -223,7 +355,7 @@ class FluxHttp {
   ///       contentType: 'image/jpeg',
   ///     ),
   ///   ],
-  ///   onSuccess: ProfileModel.fromJson,
+  ///   onSuccess: FluxJson.object(ProfileModel.fromJson),
   /// );
   /// ```
   Future<FluxResult<R>> multipart<R>(
@@ -301,11 +433,7 @@ class FluxHttp {
       }
 
       // ── Result ────────────────────────────────────────────────────────────
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return FluxOk(onSuccess(response.data));
-      }
-      return FluxErr(
-          FluxFailure(statusCode: response.statusCode, data: response.data));
+      return _toResult(response, onSuccess);
     } on FluxAdapterException catch (e) {
       return FluxErr(
           FluxFailure(errorType: e.type, exception: e.originalException));
@@ -329,6 +457,13 @@ class FluxHttp {
   /// );
   /// ```
   FluxMessage toMessage(FluxFailure failure) {
+    if (failure.isParseError) {
+      return FluxMessage(
+        code: '${failure.statusCode ?? 0}',
+        message: errorMessages.badResponse,
+      );
+    }
+
     if (failure.errorType != null) {
       final message = switch (failure.errorType!) {
         FluxAdapterErrorType.connectionTimeout ||
@@ -366,15 +501,49 @@ class FluxHttp {
   // Internal helpers
   // ---------------------------------------------------------------------------
 
+  FluxResult<R> _toResult<R>(
+    FluxAdapterResponse response,
+    R Function(dynamic responseBody) onSuccess,
+  ) {
+    final statusCode = response.statusCode;
+    if (statusCode < 200 || statusCode >= 300) {
+      return FluxErr(FluxFailure(statusCode: statusCode, data: response.data));
+    }
+    try {
+      return FluxOk(onSuccess(response.data));
+    } catch (e, stackTrace) {
+      return FluxErr(
+        FluxFailure(
+          statusCode: statusCode,
+          data: response.data,
+          exception: e,
+          stackTrace: stackTrace,
+          isParseError: true,
+        ),
+      );
+    }
+  }
+
+  String? _encodeBody(Object? body) {
+    if (body == null || (body is Map && body.isEmpty)) return null;
+    return jsonEncode(body);
+  }
+
   String _resolveUrl(String path, String backend) {
-    if (path.startsWith('http')) return path;
-    final envUrls = baseUrls[environment];
-    assert(envUrls != null,
-        '[FluxHttp] No URLs configured for environment "$environment".');
-    final base = envUrls![backend];
-    assert(base != null,
-        '[FluxHttp] No base URL for backend "$backend" in environment "$environment".');
-    return '$base$path';
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+
+    final base = baseUrls[environment]?[backend];
+    if (base == null) {
+      throw ArgumentError(
+        'No base URL for backend "$backend" in environment "$environment".',
+      );
+    }
+    if (path.isEmpty || path.startsWith('?')) return '$base$path';
+
+    // Exactly one slash between both parts, however they were written.
+    final left = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+    final right = path.startsWith('/') ? path.substring(1) : path;
+    return '$left/$right';
   }
 }
 

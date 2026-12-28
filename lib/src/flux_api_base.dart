@@ -22,7 +22,7 @@ import 'flux_method.dart';
 ///   Future<FluxResult<UserModel>> fetchUser(int id) async {
 ///     final result = await client.request<UserModel>(
 ///       'users/$id',
-///       onSuccess: UserModel.fromJson,
+///       onSuccess: FluxJson.object(UserModel.fromJson),
 ///     );
 ///     return resolveFailure(result); // stamps resolvedMessage if error
 ///   }
@@ -33,8 +33,7 @@ import 'flux_method.dart';
 ///     final result = await client.request<List<UserModel>>(
 ///       'users',
 ///       queryParameters: {'page': page},
-///       onSuccess: (data) =>
-///           (data as List).map((e) => UserModel.fromJson(e)).toList(),
+///       onSuccess: FluxJson.list(UserModel.fromJson),
 ///     );
 ///     return resolveFailure(result);
 ///   }
@@ -104,14 +103,14 @@ abstract class FluxApiBase {
   ///
   ///   Future<FluxResult<UserModel>> fetchUser(int id) => run(
   ///     'users/$id',
-  ///     onSuccess: UserModel.fromJson,
+  ///     onSuccess: FluxJson.object(UserModel.fromJson),
   ///   );
   ///
   ///   Future<FluxResult<UserModel>> createUser(Map<String, dynamic> data) => run(
   ///     'users',
   ///     method: FluxMethod.post,
   ///     body: data,
-  ///     onSuccess: UserModel.fromJson,
+  ///     onSuccess: FluxJson.object(UserModel.fromJson),
   ///   );
   /// }
   /// ```
@@ -121,7 +120,7 @@ abstract class FluxApiBase {
     String backend = 'main',
     Map<String, String> headers = const {},
     Map<String, dynamic> queryParameters = const {},
-    Map<String, dynamic> body = const {},
+    Object? body,
     Object? cancelToken,
     required T Function(dynamic responseBody) onSuccess,
   }) async =>
@@ -145,7 +144,7 @@ abstract class FluxApiBase {
   /// Future<FluxResult<ProfileModel>> uploadAvatar(Uint8List bytes) => runMultipart(
   ///   'users/me/avatar',
   ///   files: [FluxFile(field: 'avatar', bytes: bytes, filename: 'avatar.jpg')],
-  ///   onSuccess: ProfileModel.fromJson,
+  ///   onSuccess: FluxJson.object(ProfileModel.fromJson),
   /// );
   /// ```
   Future<FluxResult<T>> runMultipart<T>(

@@ -2,7 +2,7 @@ name: flux_http
 description: >
   A configurable, multi-environment, multi-backend HTTP client for Dart and Flutter.
   Returns a sealed FluxResult without boilerplate. No codegen required.
-version: 0.1.2
+version: 0.2.0
 repository: https://github.com/IgnacioMan1998/flux_http
 issue_tracker: https://github.com/IgnacioMan1998/flux_http/issues
 

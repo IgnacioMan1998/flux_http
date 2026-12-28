@@ -15,6 +15,7 @@ export 'src/flux_error_messages.dart';
 export 'src/flux_failure.dart';
 export 'src/flux_http.dart';
 export 'src/flux_interceptor.dart';
+export 'src/flux_json.dart';
 export 'src/flux_message.dart';
 export 'src/flux_method.dart';
 export 'src/interceptors/flux_auth_interceptor.dart';

@@ -22,7 +22,7 @@ Returns `FluxResult<T>` (a built-in sealed Either) — no codegen, no external F
 
 ```yaml
 dependencies:
-  flux_http: ^0.1.2
+  flux_http: ^0.2.0
 ```
 
 ---
@@ -40,10 +40,7 @@ final client = FluxHttp(
   },
 );
 
-final result = await client.request<UserModel>(
-  'users/me',
-  onSuccess: UserModel.fromJson,
-);
+final result = await client.get('users/me', fromJson: UserModel.fromJson);
 
 result.fold(
   (failure) => print(client.toMessage(failure).message),
@@ -123,13 +120,30 @@ final client = FluxHttp(
 
 ## Making requests
 
+### Shortcuts
+
+For JSON APIs, pass your usual `fromJson(Map<String, dynamic>)`:
+
+```dart
+final user  = await client.get('users/1', fromJson: UserModel.fromJson);
+final users = await client.getList('users', fromJson: UserModel.fromJson);
+
+await client.post('users', body: {'name': 'Ana'}, fromJson: UserModel.fromJson);
+await client.put('users/1', body: {...}, fromJson: UserModel.fromJson);
+await client.patch('users/1', body: {...}, fromJson: UserModel.fromJson);
+await client.delete('users/1');
+```
+
+Use `request` when you need full control. There, `FluxJson.object` and
+`FluxJson.list` adapt your `fromJson`, and `onSuccess` receives the raw body.
+
 ### GET
 
 ```dart
 final result = await client.request<List<PostModel>>(
   'posts',
   queryParameters: {'page': 1, 'limit': 20},
-  onSuccess: (data) => (data as List).map(PostModel.fromJson).toList(),
+  onSuccess: FluxJson.list(PostModel.fromJson),
 );
 ```
 
@@ -140,7 +154,7 @@ final result = await client.request<PostModel>(
   'posts',
   method: FluxMethod.post,
   body: {'title': 'Hello', 'body': 'World', 'userId': 1},
-  onSuccess: PostModel.fromJson,
+  onSuccess: FluxJson.object(PostModel.fromJson),
 );
 ```
 
@@ -152,7 +166,7 @@ final result = await client.request<PaymentModel>(
   method: FluxMethod.post,
   backend: 'payments',          // uses baseUrls[environment]['payments']
   body: {'amount': 9900},
-  onSuccess: PaymentModel.fromJson,
+  onSuccess: FluxJson.object(PaymentModel.fromJson),
 );
 ```
 
@@ -172,7 +186,7 @@ final result = await client.multipart<ProfileModel>(
       contentType: 'image/jpeg',
     ),
   ],
-  onSuccess: ProfileModel.fromJson,
+  onSuccess: FluxJson.object(ProfileModel.fromJson),
 );
 ```
 
@@ -247,26 +261,26 @@ class UserApi extends FluxApiBase {
   // run() = request() + resolveFailure() in one call
   Future<FluxResult<UserModel>> fetchUser(int id) => run(
     'users/$id',
-    onSuccess: UserModel.fromJson,
+    onSuccess: FluxJson.object(UserModel.fromJson),
   );
 
   Future<FluxResult<List<UserModel>>> fetchAll({int page = 1}) => run(
     'users',
     queryParameters: {'page': page, 'limit': 20},
-    onSuccess: (data) => (data as List).map(UserModel.fromJson).toList(),
+    onSuccess: FluxJson.list(UserModel.fromJson),
   );
 
   Future<FluxResult<UserModel>> createUser(Map<String, dynamic> data) => run(
     'users',
     method: FluxMethod.post,
     body: data,
-    onSuccess: UserModel.fromJson,
+    onSuccess: FluxJson.object(UserModel.fromJson),
   );
 
   Future<FluxResult<ProfileModel>> uploadAvatar(Uint8List bytes) => runMultipart(
     'users/me/avatar',
     files: [FluxFile(field: 'avatar', bytes: bytes, filename: 'avatar.jpg')],
-    onSuccess: ProfileModel.fromJson,
+    onSuccess: FluxJson.object(ProfileModel.fromJson),
   );
 }
 ```
@@ -526,4 +540,6 @@ void main() {
 | `exception`       | `Object?`               | Underlying exception                               |
 | `resolvedMessage` | `String?`               | Pre-resolved display string (set by `FluxApiBase`) |
 | `isNetworkError`  | `bool`                  | `true` when no HTTP response was received          |
+| `isParseError`    | `bool`                  | `true` when `fromJson` / `onSuccess` threw         |
+| `stackTrace`      | `StackTrace?`           | Where the parse error happened                     |
 # flux_http

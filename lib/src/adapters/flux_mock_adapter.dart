@@ -34,7 +34,7 @@ import '../flux_adapter.dart';
 ///
 ///   final result = await client.request<UserModel>(
 ///     'users/42',
-///     onSuccess: UserModel.fromJson,
+///     onSuccess: FluxJson.object(UserModel.fromJson),
 ///   );
 ///
 ///   expect(result.isOk, true);

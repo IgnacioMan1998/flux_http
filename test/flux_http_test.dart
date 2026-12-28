@@ -53,8 +53,17 @@ FluxHttp _client(
       interceptors: interceptors,
     );
 
-Future<FluxResult<String>> _get(FluxHttp client) =>
-    client.request<String>('items', onSuccess: (data) => '$data');
+Future<FluxResult<String>> _get(FluxHttp client, [String path = 'items']) =>
+    client.request<String>(path, onSuccess: (data) => '$data');
+
+class _User {
+  const _User(this.name);
+
+  factory _User.fromJson(Map<String, dynamic> json) =>
+      _User(json['name'] as String);
+
+  final String name;
+}
 
 void main() {
   group('FluxHttp', () {
@@ -68,6 +77,82 @@ void main() {
         ..onGet('items', statusCode: 404, body: null);
       expect((await _get(_client(mock))).failureOrNull?.statusCode, 404);
     });
+  });
+
+  group('shortcuts', () {
+    test('get and getList accept a standard fromJson', () async {
+      final mock = FluxMockAdapter()
+        ..onGet('users/1', body: {'name': 'Ana'})
+        ..onGet('users', body: [
+          {'name': 'Ana'},
+          {'name': 'Luis'},
+        ]);
+      final client = _client(mock);
+
+      final user = await client.get('users/1', fromJson: _User.fromJson);
+      final users = await client.getList('users', fromJson: _User.fromJson);
+
+      expect(user.valueOrNull?.name, 'Ana');
+      expect(users.valueOrNull?.map((u) => u.name), ['Ana', 'Luis']);
+    });
+
+    test('post sends any JSON body', () async {
+      final bodies = <String?>[];
+      final mock = FluxMockAdapter()
+        ..onAny((request) {
+          bodies.add('${request.method} ${request.body}');
+          return const FluxAdapterResponse(
+            statusCode: 201,
+            data: {'name': 'Ana'},
+          );
+        });
+      final client = _client(mock);
+
+      await client.post('users', body: [1, 2], fromJson: _User.fromJson);
+      await client.delete('users/1');
+
+      expect(bodies, ['POST [1,2]', 'DELETE null']);
+    });
+
+    test('an error in fromJson is reported as a parse error', () async {
+      final mock = FluxMockAdapter()..onGet('users/1', body: {'name': 5});
+
+      final result = await _client(mock).get(
+        'users/1',
+        fromJson: _User.fromJson,
+      );
+      final failure = result.failureOrNull!;
+
+      expect(failure.isParseError, isTrue);
+      expect(failure.isNetworkError, isFalse);
+      expect(failure.statusCode, 200);
+      expect(failure.data, {'name': 5});
+      expect(failure.exception, isA<TypeError>());
+      expect(failure.stackTrace, isNotNull);
+    });
+  });
+
+  test('joins base URL and path with exactly one slash', () async {
+    for (final base in ['https://mock/api', 'https://mock/api/']) {
+      for (final path in ['items', '/items']) {
+        String? url;
+        final client = FluxHttp(
+          environment: 'test',
+          baseUrls: {
+            'test': {'main': base},
+          },
+          adapter: FluxMockAdapter()
+            ..onAny((request) {
+              url = request.url;
+              return const FluxAdapterResponse(statusCode: 200, data: 'ok');
+            }),
+        );
+
+        await _get(client, path);
+
+        expect(url, 'https://mock/api/items');
+      }
+    }
   });
 
   group('FluxDioAdapter', () {

@@ -1,3 +1,22 @@
+## 0.2.0
+
+### Added
+
+- Shortcuts: `client.get`, `getList`, `post`, `put`, `patch` and `delete`. They accept the usual `fromJson(Map<String, dynamic>)`.
+- `FluxJson.object` and `FluxJson.list` to use `fromJson` with `onSuccess`.
+- `FluxFailure.isParseError` and `stackTrace`: an error in your `fromJson` is no longer reported as an unknown request failure.
+- `body` accepts lists and any other JSON value, not only maps.
+
+### Fixed
+
+- Base URL and path are always joined with exactly one `/`.
+- README examples did not compile with a standard `fromJson`.
+
+### Changed
+
+- `FluxFailure.statusCode` is the real status code (for example `200`) instead of `0` when the response could not be parsed.
+- In debug mode, `FluxHttp` fails at construction if `environment` is not in `baseUrls`.
+
 ## 0.1.2
 
 ### Fixed
