@@ -45,7 +45,7 @@ void onSessionExpired() {
 final client = FluxHttp(
   environment: 'prod',
   baseUrls: {
-    'dev':  {'main': 'https://dev.jsonplaceholder.typicode.com/'},
+    'dev': {'main': 'https://dev.jsonplaceholder.typicode.com/'},
     'prod': {'main': 'https://jsonplaceholder.typicode.com/'},
   },
   defaultHeaders: {'Content-Type': 'application/json'},
@@ -110,7 +110,8 @@ Future<void> main() async {
   print('─── GET /posts/1 → Right ───');
   final r1 = await fetchPostById(1);
   r1.fold(
-    (f) => print('Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
+    (f) => print(
+        'Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
     (p) => print('Right: $p'),
   );
 
@@ -118,7 +119,8 @@ Future<void> main() async {
   print('\n─── GET /posts/99999 → Left (404) ───');
   final r2 = await fetchPostById(99999);
   r2.fold(
-    (f) => print('Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
+    (f) => print(
+        'Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
     (p) => print('Right: $p'),
   );
 
@@ -126,7 +128,8 @@ Future<void> main() async {
   print('\n─── POST /posts → Right ───');
   final r3 = await createPost(title: 'flux_http', body: 'Interceptors work!');
   r3.fold(
-    (f) => print('Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
+    (f) => print(
+        'Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
     (p) => print('Right: $p'),
   );
 
@@ -138,7 +141,8 @@ Future<void> main() async {
     filename: 'photo.jpg',
   );
   r4.fold(
-    (f) => print('Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
+    (f) => print(
+        'Left  [${client.toMessage(f).code}]: ${client.toMessage(f).message}'),
     (b) => print('Right — files: ${(b['files'] as Map?)?.keys.toList()}'),
   );
 }
