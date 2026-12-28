@@ -1,3 +1,18 @@
+## 0.1.2
+
+### Fixed
+
+- Compilation error with recent Dio releases (`DioExceptionType.transformTimeout`).
+- `FluxAuthInterceptor`: requests that receive a 401 at the same time now share one token refresh and are all retried. Previously only the first one was retried.
+- `FluxDioAdapter`: every Dio `connectionError` is now reported as `connectionError` instead of `unknown` in some cases.
+- `FluxHttpAdapter`: certificate errors in multipart uploads are now reported as `badCertificate`.
+- License file now contains the official Apache 2.0 text.
+
+### Added
+
+- Web support: removed the direct `dart:io` dependency.
+- `FluxLogInterceptor.redactedHeaders`: `Authorization`, `Cookie` and `X-Api-Key` values are hidden in logs by default.
+
 ## 0.1.1
 
 ### Fixed

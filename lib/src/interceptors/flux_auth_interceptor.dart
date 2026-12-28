@@ -33,7 +33,8 @@ import '../flux_interceptor.dart';
 /// ## Flow
 /// 1. [onRequest] — reads [getToken] and injects `Authorization: Bearer <token>`.
 /// 2. [onResponse] — if the server returns 401:
-///    a. Calls [refreshToken] once.
+///    a. Calls [refreshToken] once. Requests that fail at the same time wait
+///       for that same refresh instead of starting another one.
 ///    b. If a new token is returned, retries the original request with it.
 ///    c. If [refreshToken] returns `null`, calls [onRefreshFailed] and surfaces
 ///       the 401 as a [FluxErr] to the caller.
@@ -64,8 +65,12 @@ class FluxAuthInterceptor extends FluxInterceptor {
   /// Token prefix. Defaults to `'Bearer'`.
   final String tokenPrefix;
 
-  // Guards against concurrent refresh attempts (e.g. two parallel 401s).
-  bool _isRefreshing = false;
+  // Refresh in progress, shared by every request that gets a 401 meanwhile.
+  Future<String?>? _pendingRefresh;
+
+  // Marks calls made from inside [refreshToken]. They must not wait for the
+  // refresh they belong to, or both would wait for each other forever.
+  final Object _refreshZoneKey = Object();
 
   @override
   Future<FluxAdapterRequest> onRequest(FluxAdapterRequest request) async {
@@ -82,31 +87,44 @@ class FluxAuthInterceptor extends FluxInterceptor {
     FluxAdapterRequest originalRequest,
     Future<FluxAdapterResponse> Function(FluxAdapterRequest) retry,
   ) async {
-    // Not a 401, or a refresh loop is already in progress — pass through.
-    if (response.statusCode != 401 || _isRefreshing) return response;
+    if (response.statusCode != 401) return response;
 
-    _isRefreshing = true;
-    try {
-      final newToken = await refreshToken();
+    // This 401 comes from the refresh call itself: surface it.
+    if (Zone.current[_refreshZoneKey] == true) return response;
 
-      if (newToken == null) {
-        // Refresh failed — notify caller and surface the 401.
-        onRefreshFailed?.call();
-        return response;
-      }
+    // Another request may have refreshed the token while this one was in
+    // flight. If so, retry with the current token instead of refreshing again.
+    final sentHeader = originalRequest.headers[tokenHeader];
+    final currentToken = await getToken();
+    final alreadyRefreshed = _pendingRefresh == null &&
+        currentToken != null &&
+        sentHeader != '$tokenPrefix $currentToken';
 
-      // Retry the original request with the fresh token.
-      // `retry` bypasses the interceptor chain, preventing an infinite loop.
-      return retry(
-        originalRequest.copyWith(
-          headers: {
-            ...originalRequest.headers,
-            tokenHeader: '$tokenPrefix $newToken',
-          },
-        ),
-      );
-    } finally {
-      _isRefreshing = false;
-    }
+    final token = alreadyRefreshed ? currentToken : await _refreshOnce();
+    if (token == null) return response;
+
+    // `retry` bypasses the interceptor chain, preventing an infinite loop.
+    return retry(
+      originalRequest.copyWith(
+        headers: {
+          ...originalRequest.headers,
+          tokenHeader: '$tokenPrefix $token',
+        },
+      ),
+    );
+  }
+
+  Future<String?> _refreshOnce() =>
+      _pendingRefresh ??= _runRefresh().whenComplete(() {
+        _pendingRefresh = null;
+      });
+
+  Future<String?> _runRefresh() async {
+    final token = await runZoned(
+      refreshToken,
+      zoneValues: {_refreshZoneKey: true},
+    );
+    if (token == null) onRefreshFailed?.call();
+    return token;
   }
 }

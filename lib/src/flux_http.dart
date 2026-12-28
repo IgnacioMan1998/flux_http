@@ -163,11 +163,12 @@ class FluxHttp {
           if (current == null) break;
         }
         if (current != null) {
-          return FluxErr(
-              FluxFailure(errorType: current.type, exception: current.originalException));
+          return FluxErr(FluxFailure(
+              errorType: current.type, exception: current.originalException));
         }
         // Error suppressed by an interceptor — surface as unknown failure
-        return FluxErr(FluxFailure(statusCode: 0, data: 'Error suppressed by interceptor'));
+        return FluxErr(FluxFailure(
+            statusCode: 0, data: 'Error suppressed by interceptor'));
       }
 
       // ── onResponse interceptors (in reverse order) ────────────────────────
@@ -185,9 +186,11 @@ class FluxHttp {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return FluxOk(onSuccess(response.data));
       }
-      return FluxErr(FluxFailure(statusCode: response.statusCode, data: response.data));
+      return FluxErr(
+          FluxFailure(statusCode: response.statusCode, data: response.data));
     } on FluxAdapterException catch (e) {
-      return FluxErr(FluxFailure(errorType: e.type, exception: e.originalException));
+      return FluxErr(
+          FluxFailure(errorType: e.type, exception: e.originalException));
     } catch (e) {
       return FluxErr(FluxFailure(statusCode: 0, data: '$e', exception: e));
     }
@@ -273,10 +276,11 @@ class FluxHttp {
           if (current == null) break;
         }
         if (current != null) {
-          return FluxErr(
-              FluxFailure(errorType: current.type, exception: current.originalException));
+          return FluxErr(FluxFailure(
+              errorType: current.type, exception: current.originalException));
         }
-        return FluxErr(FluxFailure(statusCode: 0, data: 'Error suppressed by interceptor'));
+        return FluxErr(FluxFailure(
+            statusCode: 0, data: 'Error suppressed by interceptor'));
       }
 
       // ── onResponse interceptors ───────────────────────────────────────────
@@ -300,9 +304,11 @@ class FluxHttp {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return FluxOk(onSuccess(response.data));
       }
-      return FluxErr(FluxFailure(statusCode: response.statusCode, data: response.data));
+      return FluxErr(
+          FluxFailure(statusCode: response.statusCode, data: response.data));
     } on FluxAdapterException catch (e) {
-      return FluxErr(FluxFailure(errorType: e.type, exception: e.originalException));
+      return FluxErr(
+          FluxFailure(errorType: e.type, exception: e.originalException));
     } catch (e) {
       return FluxErr(FluxFailure(statusCode: 0, data: '$e', exception: e));
     }

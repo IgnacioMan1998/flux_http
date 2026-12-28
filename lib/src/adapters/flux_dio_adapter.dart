@@ -1,8 +1,8 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 
 import '../flux_adapter.dart';
+import '../network_errors_stub.dart'
+    if (dart.library.io) '../network_errors_io.dart';
 
 /// [FluxAdapter] backed by [Dio].
 ///
@@ -49,7 +49,8 @@ class FluxDioAdapter implements FluxAdapter {
       final response = await _dio.request<dynamic>(
         req.url,
         data: req.body,
-        queryParameters: req.queryParameters.isEmpty ? null : req.queryParameters,
+        queryParameters:
+            req.queryParameters.isEmpty ? null : req.queryParameters,
         options: Options(method: req.method, headers: req.headers),
         cancelToken: cancelToken,
       );
@@ -79,7 +80,8 @@ class FluxDioAdapter implements FluxAdapter {
   }
 
   @override
-  Future<FluxAdapterResponse> sendMultipart(FluxAdapterMultipartRequest req) async {
+  Future<FluxAdapterResponse> sendMultipart(
+      FluxAdapterMultipartRequest req) async {
     try {
       final formData = FormData();
 
@@ -136,17 +138,23 @@ class FluxDioAdapter implements FluxAdapter {
 
   FluxAdapterErrorType _mapDioType(DioExceptionType type, Object? error) {
     return switch (type) {
-      DioExceptionType.connectionTimeout => FluxAdapterErrorType.connectionTimeout,
+      DioExceptionType.connectionTimeout =>
+        FluxAdapterErrorType.connectionTimeout,
       DioExceptionType.sendTimeout => FluxAdapterErrorType.sendTimeout,
       DioExceptionType.receiveTimeout => FluxAdapterErrorType.receiveTimeout,
       DioExceptionType.badCertificate => FluxAdapterErrorType.badCertificate,
       DioExceptionType.badResponse => FluxAdapterErrorType.badResponse,
       DioExceptionType.cancel => FluxAdapterErrorType.cancelled,
-      DioExceptionType.connectionError ||
-      DioExceptionType.unknown =>
-        error is SocketException
-            ? FluxAdapterErrorType.connectionError
-            : FluxAdapterErrorType.unknown,
+      DioExceptionType.connectionError => FluxAdapterErrorType.connectionError,
+      // Matched by name: `transformTimeout` only exists in newer Dio releases,
+      // and this package also supports older ones.
+      _ when type.name == 'transformTimeout' =>
+        FluxAdapterErrorType.receiveTimeout,
+      // Covers `unknown` plus any value Dio adds in the future, so a Dio
+      // update can never break compilation again.
+      _ => isSocketError(error)
+          ? FluxAdapterErrorType.connectionError
+          : FluxAdapterErrorType.unknown,
     };
   }
 }

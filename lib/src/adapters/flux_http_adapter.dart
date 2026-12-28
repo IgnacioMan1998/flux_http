@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import '../flux_adapter.dart';
+import '../network_errors_stub.dart'
+    if (dart.library.io) '../network_errors_io.dart';
 
 /// [FluxAdapter] backed by `package:http`.
 ///
@@ -59,30 +60,25 @@ class FluxHttpAdapter implements FluxAdapter {
         case 'DELETE':
           response = await _client.delete(uri, headers: headers, body: body);
         default:
-          throw UnsupportedError('FluxHttpAdapter: unsupported method "${req.method}"');
+          throw UnsupportedError(
+              'FluxHttpAdapter: unsupported method "${req.method}"');
       }
 
       return FluxAdapterResponse(
         statusCode: response.statusCode,
         data: _decode(response.body),
       );
-    } on SocketException catch (e) {
-      throw FluxAdapterException(
-          type: FluxAdapterErrorType.connectionError, originalException: e);
-    } on TlsException catch (e) {
-      throw FluxAdapterException(
-          type: FluxAdapterErrorType.badCertificate, originalException: e);
-    } on http.ClientException catch (e) {
-      throw FluxAdapterException(
-          type: FluxAdapterErrorType.unknown, originalException: e);
     } catch (e) {
       throw FluxAdapterException(
-          type: FluxAdapterErrorType.unknown, originalException: e);
+        type: _mapErrorType(e),
+        originalException: e,
+      );
     }
   }
 
   @override
-  Future<FluxAdapterResponse> sendMultipart(FluxAdapterMultipartRequest req) async {
+  Future<FluxAdapterResponse> sendMultipart(
+      FluxAdapterMultipartRequest req) async {
     try {
       final uri = _buildUri(req.url, req.queryParameters);
       // Remove Content-Type: http sets it automatically with the multipart boundary
@@ -111,16 +107,18 @@ class FluxHttpAdapter implements FluxAdapter {
         statusCode: response.statusCode,
         data: _decode(response.body),
       );
-    } on SocketException catch (e) {
-      throw FluxAdapterException(
-          type: FluxAdapterErrorType.connectionError, originalException: e);
-    } on http.ClientException catch (e) {
-      throw FluxAdapterException(
-          type: FluxAdapterErrorType.unknown, originalException: e);
     } catch (e) {
       throw FluxAdapterException(
-          type: FluxAdapterErrorType.unknown, originalException: e);
+        type: _mapErrorType(e),
+        originalException: e,
+      );
     }
+  }
+
+  FluxAdapterErrorType _mapErrorType(Object error) {
+    if (isSocketError(error)) return FluxAdapterErrorType.connectionError;
+    if (isTlsError(error)) return FluxAdapterErrorType.badCertificate;
+    return FluxAdapterErrorType.unknown;
   }
 
   Uri _buildUri(String url, Map<String, dynamic> queryParameters) {

@@ -33,6 +33,7 @@ class FluxLogInterceptor extends FluxInterceptor {
     this.logResponse = true,
     this.logErrors = true,
     this.logRequestBody = false,
+    this.redactedHeaders = const {'authorization', 'cookie', 'x-api-key'},
     this.logger,
   });
 
@@ -48,6 +49,10 @@ class FluxLogInterceptor extends FluxInterceptor {
   /// Whether to include the serialized request body. Defaults to `false`
   /// (avoid leaking sensitive data in shared logs).
   final bool logRequestBody;
+
+  /// Header names (lowercase) whose values are replaced with `***` in the logs,
+  /// so tokens never end up in a console or crash report.
+  final Set<String> redactedHeaders;
 
   /// Custom output sink. Defaults to `print`.
   final void Function(String message)? logger;
@@ -68,7 +73,13 @@ class FluxLogInterceptor extends FluxInterceptor {
       buffer.writeln('  query:   ${request.queryParameters}');
     }
     if (request.headers.isNotEmpty) {
-      buffer.writeln('  headers: ${request.headers}');
+      final headers = request.headers.map(
+        (name, value) => MapEntry(
+          name,
+          redactedHeaders.contains(name.toLowerCase()) ? '***' : value,
+        ),
+      );
+      buffer.writeln('  headers: $headers');
     }
     if (logRequestBody && request.body != null) {
       buffer.writeln('  body:    ${request.body}');

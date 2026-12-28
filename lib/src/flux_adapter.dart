@@ -175,5 +175,6 @@ class FluxAdapterResponse {
 /// ```
 abstract interface class FluxAdapter {
   Future<FluxAdapterResponse> send(FluxAdapterRequest request);
-  Future<FluxAdapterResponse> sendMultipart(FluxAdapterMultipartRequest request);
+  Future<FluxAdapterResponse> sendMultipart(
+      FluxAdapterMultipartRequest request);
 }

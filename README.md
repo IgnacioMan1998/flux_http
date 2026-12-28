@@ -22,7 +22,7 @@ Returns `FluxResult<T>` (a built-in sealed Either) — no codegen, no external F
 
 ```yaml
 dependencies:
-  flux_http: ^0.1.0
+  flux_http: ^0.1.2
 ```
 
 ---
@@ -347,7 +347,7 @@ FluxAuthInterceptor(
 )
 ```
 
-Flow: `onRequest` injects the token → server returns `401` → `refreshToken()` is called once → request is retried with the new token → if refresh returns `null`, `onRefreshFailed()` fires and the `401` surfaces as `FluxErr`.
+Flow: `onRequest` injects the token → server returns `401` → `refreshToken()` is called once, even if several requests fail together → request is retried with the new token → if refresh returns `null`, `onRefreshFailed()` fires and the `401` surfaces as `FluxErr`.
 
 ### `FluxLogInterceptor` — request/response logging
 
